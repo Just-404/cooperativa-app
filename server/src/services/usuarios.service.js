@@ -30,7 +30,10 @@ async function actualizar(id, datos, usuarioActualId) {
     email: datos.email,
     rol: datos.rol,
   };
-  if (datos.password) cambios.password = datos.password;
+  if (datos.password) {
+    cambios.password = datos.password;
+    cambios.debeCambiarContrasena = true;
+  }
   return usuario.update(cambios);
 }
 

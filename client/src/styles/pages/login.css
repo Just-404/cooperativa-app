@@ -71,6 +71,20 @@
   width: 100%;
 }
 
+.password-change-feedback {
+  min-height: 64px;
+  margin-bottom: 14px;
+}
+
+.password-change-feedback .alert {
+  margin-bottom: 0;
+}
+
+.password-change-logout {
+  width: 100%;
+  margin-top: 10px;
+}
+
 .login-forgot {
   display: block;
   text-align: center;

@@ -30,6 +30,10 @@ async function start() {
     await sequelize.authenticate();
     await alinearLongitudTituloTickets();
     await sequelize.sync({ alter: env.nodeEnv !== 'production' });
+    await sequelize.query(`
+      ALTER TABLE "usuarios"
+      ADD COLUMN IF NOT EXISTS "debeCambiarContrasena" BOOLEAN NOT NULL DEFAULT false
+    `);
     console.log('Conexión a la base de datos establecida');
 
     // Inicializa configuración (días no laborables, feriados del año, tasa de mora)

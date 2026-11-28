@@ -8,6 +8,12 @@ const POR_PAGINA = 10;
 const normalizar = (t) =>
   String(t ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
+function inicioDelDia(fecha) {
+  const dia = new Date(fecha);
+  dia.setHours(0, 0, 0, 0);
+  return dia;
+}
+
 function parsearDetalle(detalle) {
   if (!detalle) return {};
   if (typeof detalle === 'object') return detalle;
@@ -104,6 +110,11 @@ export default function AuditoriaPage() {
   const [cargandoLista, setCargandoLista] = useState(true);
   const [busqueda, setBusqueda] = useState('');
   const [rolFiltro, setRolFiltro] = useState('');
+  const [filtroFecha, setFiltroFecha] = useState({
+    periodo: 'todos',
+    fechaDesde: '',
+    fechaHasta: '',
+  });
   const [eventoSeleccionado, setEventoSeleccionado] = useState(null);
 
   useEffect(() => {
@@ -129,7 +140,6 @@ export default function AuditoriaPage() {
         e,
         texto: normalizar(
           [
-            new Date(e.fecha).toLocaleString(),
             e.usuario?.nombre,
             e.usuario?.rol,
             e.accion,
@@ -142,22 +152,63 @@ export default function AuditoriaPage() {
     [ordenados]
   );
 
+  const rangoInvalido = filtroFecha.periodo === 'personalizado'
+    && filtroFecha.fechaDesde
+    && filtroFecha.fechaHasta
+    && filtroFecha.fechaDesde > filtroFecha.fechaHasta;
+
   const filtrados = useMemo(() => {
+    if (rangoInvalido) return [];
+
+    let desde = null;
+    let hasta = null;
+    const ahora = new Date();
+    if (filtroFecha.periodo === 'hoy') {
+      desde = inicioDelDia(ahora);
+      hasta = ahora;
+    } else if (filtroFecha.periodo === '7dias' || filtroFecha.periodo === '30dias') {
+      desde = inicioDelDia(ahora);
+      desde.setDate(desde.getDate() - (filtroFecha.periodo === '7dias' ? 6 : 29));
+      hasta = ahora;
+    } else if (filtroFecha.periodo === 'personalizado') {
+      desde = filtroFecha.fechaDesde ? new Date(`${filtroFecha.fechaDesde}T00:00:00`) : null;
+      hasta = filtroFecha.fechaHasta ? new Date(`${filtroFecha.fechaHasta}T23:59:59.999`) : null;
+    }
+
     const palabras = normalizar(busqueda).split(/\s+/).filter(Boolean);
     return indexados
-      .filter(({ e, texto }) =>
-        (!rolFiltro || e.usuario?.rol === rolFiltro) &&
-        palabras.every((w) => texto.includes(w)))
+      .filter(({ e, texto }) => {
+        if (rolFiltro && e.usuario?.rol !== rolFiltro) return false;
+        if (!palabras.every((w) => texto.includes(w))) return false;
+
+        const fechaEvento = new Date(e.fecha);
+        if ((desde || hasta) && Number.isNaN(fechaEvento.getTime())) return false;
+        if (desde && fechaEvento < desde) return false;
+        if (hasta && fechaEvento > hasta) return false;
+        return true;
+      })
       .map(({ e }) => e);
-  }, [indexados, busqueda, rolFiltro]);
+  }, [indexados, busqueda, rolFiltro, filtroFecha, rangoInvalido]);
 
   const {
     visibles, paginaActual, totalPaginas, setPagina, desde, hasta, total,
     porPagina, setPorPagina, opciones,
-  } = usePaginacion(filtrados, POR_PAGINA, { reiniciarCon: [busqueda, rolFiltro] });
+  } = usePaginacion(filtrados, POR_PAGINA, {
+    reiniciarCon: [
+      busqueda,
+      rolFiltro,
+      filtroFecha.periodo,
+      filtroFecha.fechaDesde,
+      filtroFecha.fechaHasta,
+    ],
+  });
 
 
-  const hayFiltros = busqueda.trim() !== '' || rolFiltro !== '';
+  const hayFiltros = busqueda.trim() !== ''
+    || rolFiltro !== ''
+    || filtroFecha.periodo !== 'todos'
+    || filtroFecha.fechaDesde !== ''
+    || filtroFecha.fechaHasta !== '';
   const detalleSeleccionado = eventoSeleccionado
     ? prepararDetalle(eventoSeleccionado)
     : null;
@@ -170,6 +221,20 @@ export default function AuditoriaPage() {
   function limpiarFiltros() {
     setBusqueda('');
     setRolFiltro('');
+    setFiltroFecha({
+      periodo: 'todos',
+      fechaDesde: '',
+      fechaHasta: '',
+    });
+  }
+
+  function actualizarPeriodo(e) {
+    setFiltroFecha((actual) => ({ ...actual, periodo: e.target.value }));
+  }
+
+  function actualizarFecha(e) {
+    const { name, value } = e.target;
+    setFiltroFecha((actual) => ({ ...actual, periodo: 'personalizado', [name]: value }));
   }
 
   return (
@@ -185,7 +250,7 @@ export default function AuditoriaPage() {
       <div style={{ display: 'flex', gap: 12, marginBottom: 14, flexWrap: 'wrap', alignItems: 'center' }}>
         <input
           type="search"
-          placeholder="Buscar por usuario, acción o fecha…"
+          placeholder="Buscar por usuario o acción…"
           aria-label="Buscar en la auditoría"
           value={busqueda}
           onChange={(e) => setBusqueda(e.target.value)}
@@ -201,12 +266,58 @@ export default function AuditoriaPage() {
           <option value="">Todos los roles</option>
           {roles.map((r) => <option key={r} value={r}>{r}</option>)}
         </select>
+
+        <select
+          aria-label="Filtrar por fecha"
+          value={filtroFecha.periodo}
+          onChange={actualizarPeriodo}
+          style={{ flex: '0 0 auto', width: 'auto' }}
+        >
+          <option value="todos">Todas las fechas</option>
+          <option value="hoy">Hoy</option>
+          <option value="7dias">Últimos 7 días</option>
+          <option value="30dias">Últimos 30 días</option>
+          <option value="personalizado">Rango personalizado</option>
+        </select>
+
+        {filtroFecha.periodo === 'personalizado' && (
+          <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
+            <label style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              Desde
+              <input
+                type="date"
+                name="fechaDesde"
+                aria-label="Fecha inicial"
+                value={filtroFecha.fechaDesde}
+                onChange={actualizarFecha}
+                style={{ width: 'auto', minWidth: 150 }}
+              />
+            </label>
+            <label style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              Hasta
+              <input
+                type="date"
+                name="fechaHasta"
+                aria-label="Fecha final"
+                value={filtroFecha.fechaHasta}
+                onChange={actualizarFecha}
+                style={{ width: 'auto', minWidth: 150 }}
+              />
+            </label>
+          </div>
+        )}
+
         {hayFiltros && (
           <button type="button" className="btn ghost" onClick={limpiarFiltros}>
-            <FilterX size={16} aria-hidden="true" /> Limpiar
+            <FilterX size={16} aria-hidden="true" /> Limpiar filtros
           </button>
         )}
       </div>
+      {rangoInvalido && (
+        <div className="alert error" role="alert">
+          La fecha inicial no puede ser posterior a la fecha final.
+        </div>
+      )}
 
       <table className="ledger">
         <thead><tr><th>Fecha</th><th>Usuario</th><th>Acción</th><th>Detalle</th></tr></thead>

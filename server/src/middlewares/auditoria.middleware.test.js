@@ -75,6 +75,88 @@ test('registra snapshots antes/después de una actualización y excluye credenci
   expect(detalle.datos).not.toHaveProperty('password');
 });
 
+test('registra la asignación de una contraseña temporal sin guardar la contraseña', async () => {
+  modelos.Usuario.findByPk
+    .mockResolvedValueOnce({
+      id: 'usuario-1',
+      nombre: 'Usuario',
+      debeCambiarContrasena: false,
+    })
+    .mockResolvedValueOnce({
+      id: 'usuario-1',
+      nombre: 'Usuario',
+      debeCambiarContrasena: true,
+    });
+  const req = {
+    method: 'PUT',
+    params: { id: 'usuario-1' },
+    body: { nombre: 'Usuario', password: 'temporal-secreta' },
+    user: { id: 'admin-1' },
+  };
+  const res = crearRespuesta();
+
+  auditoria('restablecer_contrasena_usuario', 'usuario')(req, res, jest.fn());
+  await esperarOperacionesPendientes();
+  res.json({ id: 'usuario-1', nombre: 'Usuario' });
+  res.terminar();
+  await esperarOperacionesPendientes();
+
+  const evento = auditoriaService.registrar.mock.calls[0][0];
+  const detalle = JSON.parse(evento.detalle);
+  expect(evento).toMatchObject({
+    usuarioId: 'admin-1',
+    accion: 'restablecer_contrasena_usuario',
+    entidad: 'usuario',
+    entidadId: 'usuario-1',
+  });
+  expect(detalle.antes).toMatchObject({ debeCambiarContrasena: false });
+  expect(detalle.despues).toMatchObject({ debeCambiarContrasena: true });
+  expect(detalle.datos).not.toHaveProperty('password');
+});
+
+test('registra el cambio de contraseña del usuario sin exponer los datos enviados', async () => {
+  modelos.Usuario.findByPk
+    .mockResolvedValueOnce({
+      id: 'usuario-1',
+      nombre: 'Usuario',
+      debeCambiarContrasena: true,
+    })
+    .mockResolvedValueOnce({
+      id: 'usuario-1',
+      nombre: 'Usuario',
+      debeCambiarContrasena: false,
+    });
+  const req = {
+    method: 'PATCH',
+    params: {},
+    body: {
+      passwordGenerica: 'temporal-secreta',
+      nuevaPassword: 'nueva-secreta',
+      confirmarPassword: 'nueva-secreta',
+    },
+    user: { id: 'usuario-1' },
+  };
+  const res = crearRespuesta();
+
+  auditoria('cambiar_contrasena', 'usuario', (request) => request.user.id)(req, res, jest.fn());
+  await esperarOperacionesPendientes();
+  res.json({ usuario: { id: 'usuario-1', debeCambiarContrasena: false } });
+  res.terminar();
+  await esperarOperacionesPendientes();
+
+  const evento = auditoriaService.registrar.mock.calls[0][0];
+  const detalle = JSON.parse(evento.detalle);
+  expect(evento).toMatchObject({
+    usuarioId: 'usuario-1',
+    accion: 'cambiar_contrasena',
+    entidad: 'usuario',
+    entidadId: 'usuario-1',
+  });
+  expect(detalle.antes).toMatchObject({ debeCambiarContrasena: true });
+  expect(detalle.despues).toMatchObject({ debeCambiarContrasena: false });
+  expect(detalle.datos).toEqual({});
+});
+
 test('registra el snapshot de una inserción y su entidad inferida', async () => {
   modelos.Usuario.findByPk.mockResolvedValueOnce({
     id: 'usuario-2',
@@ -288,6 +370,45 @@ test('registra la creación de tickets con su estado y usuario afectado', async 
     despues: { tipo: 'report_problem', estado: 'pending' },
     afectado: 'Usuario Prueba',
   });
+});
+
+test('registra el ticket de recuperación creado por el flujo de autenticación', async () => {
+  modelos.Ticket.findByPk.mockResolvedValueOnce({
+    id: 'ticket-reset-1',
+    usuarioId: 'usuario-1',
+    tipo: 'forgot_password',
+    titulo: 'Solicitud de recuperación de contraseña',
+    estado: 'pending',
+  });
+  modelos.Usuario.findByPk.mockResolvedValueOnce({
+    id: 'usuario-1',
+    nombre: 'Usuario',
+  });
+  const req = {
+    method: 'POST',
+    params: {},
+    body: { email: 'usuario@example.com' },
+    auditoriaUsuarioId: 'usuario-1',
+    auditoriaEntidadId: 'ticket-reset-1',
+  };
+  const res = crearRespuesta();
+
+  auditoria('crear_ticket', 'ticket')(req, res, jest.fn());
+  await esperarOperacionesPendientes();
+  res.json({ mensaje: 'Ticket creado', ticketId: 'ticket-reset-1' });
+  res.terminar();
+  await esperarOperacionesPendientes();
+
+  const evento = auditoriaService.registrar.mock.calls[0][0];
+  const detalle = JSON.parse(evento.detalle);
+  expect(evento).toMatchObject({
+    usuarioId: 'usuario-1',
+    accion: 'crear_ticket',
+    entidad: 'ticket',
+    entidadId: 'ticket-reset-1',
+  });
+  expect(detalle.despues).toMatchObject({ tipo: 'forgot_password', estado: 'pending' });
+  expect(detalle.afectado).toBe('Usuario');
 });
 
 test('registra el cambio de estado de un ticket realizado por el administrador', async () => {

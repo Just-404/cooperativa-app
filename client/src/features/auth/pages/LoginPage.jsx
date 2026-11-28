@@ -18,8 +18,8 @@ export default function LoginPage() {
     setError('');
     setCargando(true);
     try {
-      await login(email, password);
-      navigate('/');
+      const usuario = await login(email, password);
+      navigate(usuario.debeCambiarContrasena ? '/cambiar-contrasena' : '/');
     } catch (err) {
       setError(err.response?.data?.error?.message || 'No se pudo iniciar sesión');
     } finally {
