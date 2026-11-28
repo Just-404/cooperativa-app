@@ -32,6 +32,44 @@ async function login(email, passwordPlano) {
   return { token, usuario };
 }
 
+async function cambiarContrasena(usuarioId, passwordGenerica, nuevaPassword, confirmarPassword) {
+  if (nuevaPassword !== confirmarPassword) {
+    const err = new Error('Las nuevas contraseñas no coinciden');
+    err.status = 400;
+    throw err;
+  }
+
+  const usuario = await Usuario.findByPk(usuarioId);
+  if (!usuario) {
+    const err = new Error('Usuario no encontrado');
+    err.status = 404;
+    throw err;
+  }
+  if (!usuario.debeCambiarContrasena) {
+    const err = new Error('El usuario no tiene un cambio de contraseña pendiente');
+    err.status = 409;
+    throw err;
+  }
+
+  const passwordGenericaValida = await usuario.compararPassword(passwordGenerica);
+  if (!passwordGenericaValida) {
+    const err = new Error('La contraseña genérica es incorrecta');
+    err.status = 400;
+    throw err;
+  }
+  if (await usuario.compararPassword(nuevaPassword)) {
+    const err = new Error('La nueva contraseña debe ser diferente de la contraseña genérica');
+    err.status = 400;
+    throw err;
+  }
+
+  await usuario.update({
+    password: nuevaPassword,
+    debeCambiarContrasena: false,
+  });
+  return usuario;
+}
+
 async function recuperarContrasena(email) {
   const usuario = await Usuario.findOne({ where: { email } });
   if (!usuario) {
@@ -51,7 +89,8 @@ async function recuperarContrasena(email) {
   return {
     mensaje: 'Ticket para recuperar contraseña enviado con éxito',
     ticketId: ticket.id,
+    usuarioId: usuario.id,
   };
 }
 
-module.exports = { login, recuperarContrasena };
+module.exports = { login, cambiarContrasena, recuperarContrasena };

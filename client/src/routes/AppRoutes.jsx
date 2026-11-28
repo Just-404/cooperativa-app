@@ -4,6 +4,7 @@ import ProtectedRoute from '../components/common/ProtectedRoute.jsx';
 
 import LoginPage from '../features/auth/pages/LoginPage.jsx';
 import RecuperarContrasenaPage from '../features/auth/pages/RecuperarContrasenaPage.jsx';
+import CambiarContrasenaPage from '../features/auth/pages/CambiarContrasenaPage.jsx';
 import DashboardPage from '../features/reportes/pages/DashboardPage.jsx';
 import SociosPage from '../features/socios/pages/SociosPage.jsx';
 import SocioDetallePage from '../features/socios/pages/SocioDetallePage.jsx';
@@ -22,6 +23,10 @@ function AppRoutes() {
       <Routes>
         <Route path="/login" element={<LoginPage />} />
         <Route path="/recuperar-contraseña" element={<RecuperarContrasenaPage />} />
+
+        <Route element={<ProtectedRoute allowPasswordChange />}>
+          <Route path="/cambiar-contrasena" element={<CambiarContrasenaPage />} />
+        </Route>
 
         <Route element={<ProtectedRoute />}>
           <Route element={<Layout />}>

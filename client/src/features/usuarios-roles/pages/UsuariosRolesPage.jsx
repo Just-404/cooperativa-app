@@ -277,10 +277,10 @@ export default function UsuariosRolesPage() {
                 value={form.password}
                 onChange={(e) => setForm({ ...form, password: e.target.value })}
                 required={!usuarioEditando}
-                minLength={8}
+                minLength={usuarioEditando ? undefined : 8}
                 autoComplete="new-password"
               />
-              {usuarioEditando && <small>Déjala en blanco para conservar la contraseña actual.</small>}
+              {usuarioEditando && <small>Déjala en blanco para conservar la contraseña actual. Si asignas una contraseña temporal, el usuario deberá cambiarla al iniciar sesión.</small>}
             </div>
             <div className="field">
               <label htmlFor="usuario-rol">Rol</label>

@@ -1,5 +1,8 @@
 import { createContext, useContext, useEffect, useState } from 'react';
-import { login as loginRequest } from '../features/auth/services/auth.service';
+import {
+  cambiarContrasena as cambiarContrasenaRequest,
+  login as loginRequest,
+} from '../features/auth/services/auth.service';
 
 const AuthContext = createContext(null);
 
@@ -24,6 +27,13 @@ export function AuthProvider({ children }) {
     return usuario;
   }
 
+  async function cambiarContrasena(passwordGenerica, nuevaPassword, confirmarPassword) {
+    const { usuario } = await cambiarContrasenaRequest(passwordGenerica, nuevaPassword, confirmarPassword);
+    localStorage.setItem('usuario', JSON.stringify(usuario));
+    setUser(usuario);
+    return usuario;
+  }
+
   function logout() {
     localStorage.removeItem('token');
     localStorage.removeItem('usuario');
@@ -31,7 +41,7 @@ export function AuthProvider({ children }) {
   }
 
   return (
-    <AuthContext.Provider value={{ user, login, logout, isReady }}>
+    <AuthContext.Provider value={{ user, login, cambiarContrasena, logout, isReady }}>
       {children}
     </AuthContext.Provider>
   );

@@ -250,13 +250,13 @@ async function obtenerNombreAfectado(contexto, req, antes, despues, cambiosRelac
   return '';
 }
 
-function auditoriaMiddleware(accion, entidad) {
+function auditoriaMiddleware(accion, entidad, obtenerIdSolicitud = idDeSolicitud) {
   return (req, res, next) => {
     const entidadResuelta = entidad || ENTIDAD_POR_ACCION[accion] || null;
     const modelo = MODELOS_POR_ENTIDAD[entidadResuelta];
     const actualizacion = esActualizacion(req, accion);
     const eliminacion = esEliminacion(req, accion);
-    const idPrevio = idDeSolicitud(req);
+    const idPrevio = obtenerIdSolicitud(req);
 
     obtenerEstado(modelo, actualizacion || eliminacion ? idPrevio : null, accion)
       .then(async (antes) => {
@@ -304,12 +304,12 @@ function registrarAlFinal(req, res, next, contexto) {
   res.once('finish', () => {
     if (res.statusCode >= 400) return;
 
-    const usuarioId = req.user?.id || aPlano(cuerpoRespuesta)?.usuario?.id;
+    const usuarioId = req.user?.id || req.auditoriaUsuarioId || aPlano(cuerpoRespuesta)?.usuario?.id;
     if (!usuarioId) return;
 
     const usarIdRespuesta = !['restaurar_feriados', 'recalcular_fechas_global'].includes(contexto.accion);
     const idRespuesta = usarIdRespuesta ? idDeRespuesta(cuerpoRespuesta) : null;
-    const entidadId = idRespuesta || contexto.idPrevio;
+    const entidadId = idRespuesta || contexto.idPrevio || req.auditoriaEntidadId;
 
     Promise.all([
       obtenerDespues(contexto, entidadId, cuerpoRespuesta),

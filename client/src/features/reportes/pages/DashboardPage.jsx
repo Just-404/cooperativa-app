@@ -70,6 +70,8 @@ const ETIQUETAS_ACCION = {
   eliminar_solicitud_prestamo: 'Solicitud de préstamo eliminada',
   crear_usuario: 'Usuario creado',
   actualizar_usuario: 'Usuario actualizado',
+  restablecer_contrasena_usuario: 'Contraseña temporal asignada',
+  cambiar_contrasena: 'Contraseña actualizada',
   cambiar_estado_usuario: 'Estado de usuario cambiado',
   crear_socio: 'Socio creado',
   actualizar_socio: 'Socio actualizado',

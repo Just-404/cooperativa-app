@@ -9,6 +9,13 @@ const auditoria = require('../middlewares/auditoria.middleware');
 const router = Router();
 const soloAdmin = checkRole('administrador');
 
+function auditarActualizacionUsuario(req, res, next) {
+  const accion = req.body.password
+    ? 'restablecer_contrasena_usuario'
+    : 'actualizar_usuario';
+  return auditoria(accion, 'usuario')(req, res, next);
+}
+
 router.get('/', auth, soloAdmin, controller.listar);
 
 router.post(
@@ -33,13 +40,13 @@ router.put(
     body('email').trim().isEmail().withMessage('Email inválido'),
     body('password')
       .optional({ values: 'falsy' })
-      .isLength({ min: 8 }).withMessage('La contraseña debe tener al menos 8 caracteres'),
+      .isString().withMessage('La contraseña debe ser texto'),
     body('rol')
       .isIn(['administrador', 'cajero', 'oficial_credito', 'gerente', 'auditor'])
       .withMessage('Rol inválido'),
   ],
   validate,
-  auditoria('actualizar_usuario', 'usuario'),
+  auditarActualizacionUsuario,
   controller.actualizar
 );
 router.patch(
