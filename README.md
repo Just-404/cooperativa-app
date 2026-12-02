@@ -17,27 +17,36 @@ Basado en el documento `docs/Alcance_del_proyecto.docx`.
 
 ```
 cooperativa-app/
-├── client/          # Frontend en React (Vite)
+├── client/                         # Frontend en React (Vite)
+│   ├── .env.example
 │   └── src/
-│       ├── components/   # Componentes reutilizables
-│       ├── context/      # AuthContext (login/logout con JWT)
-│       ├── features/     # Un módulo por cada entregable del alcance
+│       ├── components/             # common/, layout/
+│       ├── context/
+│       ├── features/               # admin/, aprobacion/, auditoria/, auth/,
+│       │                            # configuracion/, cuentas-ahorro/, cuotas-pagos/,
+│       │                            # desembolso/, evaluacion/, prestamos/, reportes/,
+│       │                            # scoring/, socios/, transacciones/, usuarios-roles/
 │       ├── hooks/
-│       ├── pages/
-│       ├── routes/        # React Router
-│       ├── services/      # Cliente Axios hacia la API
+│       ├── img/
+│       ├── routes/
+│       ├── services/
+│       ├── styles/                 # base/, components/, features/, pages/, utilities/
 │       └── utils/
-├── server/          # Backend en Node/Express
+├── server/                         # Backend en Node/Express
+│   ├── .env.example
+│   ├── migrations/
+│   ├── scripts/
 │   └── src/
-│       ├── config/         # env y conexión Sequelize/Postgres
-│       ├── controllers/    # Un controller por módulo
-│       ├── middlewares/    # auth (jwt), roles, auditoría, validate, errores
-│       ├── models/         # Entidades Sequelize (Usuario usa bcryptjs)
-│       ├── routes/         # Un router por módulo
-│       ├── services/       # Lógica de negocio
-│       └── validators/     # Reglas con express-validator
-├── docs/            # Documentación del proyecto
-└── docker-compose.yml
+│       ├── config/                 # configuración y conexión Sequelize/PostgreSQL
+│       ├── controllers/
+│       ├── middlewares/            # autenticación, roles, auditoría y validación
+│       ├── models/                 # modelos Sequelize
+│       ├── routes/
+│       ├── services/               # lógica de negocio
+│       └── utils/
+├── docs/
+├── docker-compose.yml
+└── README.md
 ```
 
 ## Módulos (según el alcance del proyecto)
@@ -58,38 +67,67 @@ cooperativa-app/
 
 ## Cómo empezar
 
-### Backend
+### 1. Preparar PostgreSQL
+
+Inicia PostgreSQL y crea la base de datos configurada en `server/.env` (por defecto,
+`cooperativa_db`). Por ejemplo, desde `psql`:
+
+```sql
+CREATE DATABASE cooperativa_db;
+```
+
+### 2. Backend
+
+Desde la raíz del proyecto, copia y completa la configuración:
+
+```powershell
+Copy-Item server\.env.example server\.env
+```
+
+Configura `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER` y `DB_PASSWORD` para tu instalación
+de PostgreSQL. `JWT_SECRET` debe ser una clave aleatoria larga. Puedes cambiar
+`ADMIN_NAME`, `ADMIN_EMAIL` y `ADMIN_PASSWORD`; sus valores predeterminados son para
+desarrollo local y no deben usarse en producción. En producción, define `ADMIN_PASSWORD`
+explícitamente con al menos ocho caracteres.
+
+Luego ejecuta:
+
 ```bash
 cd server
-cp .env.example .env    # ajusta credenciales de tu PostgreSQL local
 npm install
-npm run seed             # crea el usuario administrador y catálogo de tipos de préstamo
+npm run seed
 npm run dev
 ```
-El primer arranque (`npm run dev` o `npm start`) sincroniza automáticamente las tablas en
-PostgreSQL a partir de los modelos Sequelize.
+
+El seed sincroniza las tablas, inicializa la configuración y crea el administrador y el
+catálogo de tipos de préstamo si aún no existen. Se puede ejecutar más de una vez: no
+borra datos ni restablece la contraseña de un administrador existente. El primer arranque
+del servidor también sincroniza las tablas con los modelos Sequelize en desarrollo.
 
 **Usuario administrador inicial** (creado por `npm run seed`):
 - Email: `admin@cooperativa.com`
 - Contraseña: `Admin123!`
 
-Cámbiala apenas entres al sistema.
+Al iniciar sesión por primera vez, el sistema exige cambiar esa contraseña.
 
-### Frontend
+### 3. Frontend
+
+En otra terminal, desde la raíz del proyecto:
+
 ```bash
 cd client
-cp .env.example .env
+```
+
+Copia la configuración y ejecuta el cliente:
+
+```powershell
+Copy-Item .env.example .env
+```
+
+```bash
 npm install
 npm run dev
 ```
-
-### Con Docker (opcional)
-```bash
-docker compose up --build
-```
-
-
-
 
 ## GUIA DE USO PARA EL BACKEND: 
 
